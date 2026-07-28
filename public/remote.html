@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BACKSTAGE CONTROL - REMOTE</title>
+    <style>
+        :root { --bg: #0a0a0a; --green: #28a745; --yellow: #ffc107; --red: #dc3545; --blue: #007bff; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial', sans-serif; }
+        body { background-color: var(--bg); color: white; padding: 15px; display: flex; flex-direction: column; height: 100vh; overflow-x: hidden; }
+        
+        header { display: flex; justify-content: space-between; align-items: center; color: #888; font-size: 1.1rem; margin-bottom: 10px; border-bottom: 2px solid #222; padding-bottom: 10px; font-weight: 900; letter-spacing: 1px; }
+        #sync-dot { display: inline-block; width: 10px; height: 10px; background: #444; border-radius: 50%; margin-left: 5px; transition: 0.2s; }
+        .sync-active { background: var(--green) !important; box-shadow: 0 0 10px var(--green); }
+
+        .sys-bar { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 15px; }
+        .tab-btn, .lang-sel { background: #222; border: 1px solid #444; color: white; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; flex: 1; text-transform: uppercase; font-size: 0.9rem; }
+        .tab-btn.active { background: var(--blue); border-color: var(--blue); }
+        .lang-sel { flex: 0.3; background: #000; text-align: center; }
+
+        .timer-container { font-size: 4.5rem; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; margin: 5px 0 15px 0; letter-spacing: -1px; }
+        
+        .warning-red { color: var(--red) !important; } 
+        .overtime { color: var(--red) !important; animation: blink 1s infinite; }
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+        button { padding: 15px 5px; font-size: 1rem; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; color: white; text-transform: uppercase; }
+        button:active { transform: scale(0.95); }
+        .btn-play { background: var(--green); } .btn-pause { background: var(--yellow); color: black; } .btn-reset { background: #555; }
+        
+        .input-group { display: flex; gap: 8px; margin-bottom: 10px; }
+        input[type="number"] { width: 80px; padding: 12px; font-size: 1.2rem; text-align: center; background: #111; color: white; border: 1px solid #333; border-radius: 6px; font-weight: bold; }
+        .btn-apply { background: #333; flex: 1; border: 1px solid #555; }
+        
+        .grid-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 25px; }
+        .btn-quick { background: #111; border: 1px solid #333; color: #aaa; padding: 12px; }
+
+        .section-title { text-align: center; color: #666; font-size: 0.8rem; margin-bottom: 10px; text-transform: uppercase; font-weight: 900; letter-spacing: 2px; border-bottom: 1px solid #222; padding-bottom: 5px; }
+        
+        .tally-btn { opacity: 0.3; padding: 20px 5px; border: 2px solid transparent; }
+        .tally-btn.active { opacity: 1; border-color: white; transform: scale(1.05); }
+        #tally-off { background: #333; } #tally-stb { background: var(--yellow); color: black; } #tally-on { background: var(--red); }
+
+        .box-panel { background: #111; padding: 15px; border-radius: 8px; border: 2px solid #222; margin-top: 20px; }
+        .texto-input { width: 100%; padding: 15px; font-size: 1rem; background: #000; color: white; border: 1px solid #333; border-radius: 6px; margin-bottom: 10px; font-weight: bold; text-align: center; }
+        .btn-aviso-send { background: var(--red); flex: 1; padding: 20px; font-size: 1.1rem; }
+
+        /* UI DO CHAT INTERCOM NO REMOTO */
+        .fab-container { position: fixed; bottom: 20px; right: 20px; display: flex; gap: 10px; z-index: 1000; }
+        .fab-btn { background: #222; color: white; border: 2px solid #444; width: 55px; height: 55px; border-radius: 50%; font-size: 1.5rem; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.8); transition: 0.2s; }
+        .fab-btn:hover { background: var(--blue); border-color: var(--blue); }
+
+        .floating-window { display: none; position: fixed; bottom: 90px; right: 20px; background: #111; border: 2px solid #444; width: 320px; border-radius: 10px; z-index: 1000; box-shadow: 0 10px 30px rgba(0,0,0,0.9); flex-direction: column; transition: opacity 0.3s; }
+        .fw-header { background: #222; padding: 12px 15px; font-weight: bold; display: flex; justify-content: space-between; border-radius: 8px 8px 0 0; color: #aaa; }
+        .fw-body { padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        
+        .chat-msg { background: #222; padding: 8px; border-radius: 6px; font-size: 0.95rem; }
+        .chat-msg span { color: #888; font-size: 0.75rem; display: block; margin-bottom: 2px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>BS CONTROL <span id="sync-dot"></span></div>
+        <div id="clock">00:00:00</div>
+    </header>
+
+    <div class="sys-bar">
+        <button id="tab-show" class="tab-btn active lang-lbl-show" onclick="cmdViewMode('show')">RUNDOWN</button>
+        <button id="tab-stb" class="tab-btn lang-lbl-stb" onclick="cmdViewMode('soundcheck')">PASSAGEM DE SOM</button>
+        <select id="lang-select" class="lang-sel" onchange="cmdLang()">
+            <option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option>
+        </select>
+    </div>
+
+    <div id="display-evento" class="timer-container">00:00</div>
+
+    <div class="grid-3">
+        <button class="btn-play" onclick="cmdPlay()">▶ PLAY</button>
+        <button class="btn-pause" onclick="cmdPause()">⏸ PAUSE</button>
+        <button class="btn-reset" onclick="cmdReset()">🔄 OFF</button>
+    </div>
+
+    <div class="input-group">
+        <input type="number" id="minutes" value="30">
+        <button class="btn-apply lang-lbl-apply" onclick="cmdApplyTime()">APLICAR NOVO TEMPO</button>
+    </div>
+    
+    <div class="grid-quick">
+        <button class="btn-quick" onclick="cmdQuickTime(10)">+ 10 MINUTOS</button>
+        <button class="btn-quick" onclick="cmdQuickTime(30)">+ 30 MINUTOS</button>
+    </div>
+
+    <div class="section-title">Status (Tally)</div>
+    <div class="grid-3">
+        <button id="tally-off" class="tally-btn active lang-lbl-off" onclick="cmdTally('off')">OFF</button>
+        <button id="tally-stb" class="tally-btn lang-lbl-stb-tally" onclick="cmdTally('stb')">STBY</button>
+        <button id="tally-on" class="tally-btn lang-lbl-on" onclick="cmdTally('on')">ON AIR</button>
+    </div>
+
+    <div class="box-panel">
+        <div class="section-title" style="border: none; color: var(--red);">🚨 ALERTA NA TELA</div>
+        <input type="text" id="input-aviso" class="texto-input" placeholder="Ex: ENCERRA AGORA!">
+        <div style="display: flex; gap: 10px;">
+            <button class="btn-aviso-send lang-lbl-send" onclick="sendAviso()">DISPARAR ALERTA</button>
+        </div>
+    </div>
+
+    <!-- CHAT INTERCOM NO CONTROLE -->
+    <div class="fab-container">
+        <button class="fab-btn" onclick="openChat()" title="Intercom (Chat)">💬</button>
+    </div>
+
+    <div id="win-chat" class="floating-window">
+        <div class="fw-header">INTERCOM <span style="cursor:pointer;" onclick="closeChat()">X</span></div>
+        <div class="fw-body" id="chat-messages" style="height: 250px;"></div>
+        <div style="padding: 10px; background: #000; border-top: 1px solid #333; display: flex;">
+            <input type="text" id="chat-input" placeholder="Mensagem..." style="flex:1; padding:12px; background:#111; color:white; border:1px solid #333; border-radius:4px; font-size:1rem;" 
+                   onkeypress="if(event.key==='Enter') sendChat()" onfocus="clearTimeout(chatTimer)" onblur="resetChatTimer()">
+            <button onclick="sendChat()" style="background: var(--blue); color: white; border: none; border-radius: 4px; margin-left:5px; padding: 0 15px; font-weight: bold; cursor: pointer;">ENVIAR</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let timerInterval; let totalSeconds = 0; let initialSeconds = 0; let isRunning = false; let currentTally = 'off';
+        let fullState = { lang: 'pt', viewMode: 'show' }; 
+        let myName = "Equipe de Palco";
+        let chatTimer;
+
+        const i18n = {
+            pt: { show: "RUNDOWN", stb: "PASSAGEM SOM", apply: "APLICAR", off: "OFF", stbTally: "STBY", on: "ON AIR", send: "DISPARAR ALERTA" },
+            en: { show: "RUNDOWN", stb: "SOUNDCHECK", apply: "SET", off: "OFF", stbTally: "STBY", on: "ON AIR", send: "SEND ALERT" },
+            es: { show: "ESCALETA", stb: "PRUEBA SONIDO", apply: "APLICAR", off: "OFF", stbTally: "STBY", on: "AL AIRE", send: "ENVIAR ALERTA" }
+        };
+
+        setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString('pt-BR', { hour12: false }); }, 1000);
+        function flashSync() { const dot = document.getElementById('sync-dot'); dot.classList.add('sync-active'); setTimeout(() => dot.classList.remove('sync-active'), 200); }
+
+        function applyLangUI(lang) {
+            const d = i18n[lang];
+            document.querySelector('.lang-lbl-show').innerText = d.show;
+            document.querySelector('.lang-lbl-stb').innerText = d.stb;
+            document.querySelector('.lang-lbl-apply').innerText = d.apply;
+            document.querySelector('.lang-lbl-off').innerText = d.off;
+            document.querySelector('.lang-lbl-stb-tally').innerText = d.stbTally;
+            document.querySelector('.lang-lbl-on').innerText = d.on;
+            document.querySelector('.lang-lbl-send').innerText = d.send;
+        }
+
+        // --- SISTEMA INTERCOM AUTO-HIDE ---
+        function openChat() {
+            const win = document.getElementById('win-chat');
+            win.style.display = 'flex';
+            const container = document.getElementById('chat-messages');
+            container.scrollTop = container.scrollHeight;
+            resetChatTimer();
+        }
+        function closeChat() { document.getElementById('win-chat').style.display = 'none'; }
+        function resetChatTimer() {
+            clearTimeout(chatTimer);
+            chatTimer = setTimeout(() => {
+                if (document.activeElement !== document.getElementById('chat-input')) { closeChat(); }
+            }, 10000);
+        }
+        socket.on('chat_history', (history) => { document.getElementById('chat-messages').innerHTML = ''; history.forEach(appendChat); });
+        socket.on('new_chat_message', (msg) => { appendChat(msg); openChat(); flashSync(); });
+        function sendChat() { 
+            const input = document.getElementById('chat-input'); 
+            if(!input.value.trim()) return; 
+            socket.emit('send_chat', { sender: myName, text: input.value }); 
+            input.value = ''; 
+            resetChatTimer();
+        }
+        function appendChat(msg) { 
+            const div = document.createElement('div'); div.className = 'chat-msg'; 
+            div.innerHTML = `<span>${msg.time} - ${msg.sender}</span>${msg.text}`; 
+            const container = document.getElementById('chat-messages'); 
+            container.appendChild(div); container.scrollTop = container.scrollHeight; 
+        }
+
+        socket.on('update_state', (data) => {
+            if (!data) return;
+            Object.assign(fullState, data);
+            
+            document.getElementById('lang-select').value = fullState.lang || 'pt';
+            applyLangUI(fullState.lang || 'pt');
+
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            if(fullState.viewMode === 'soundcheck') document.getElementById('tab-stb').classList.add('active');
+            else document.getElementById('tab-show').classList.add('active');
+
+            document.getElementById('minutes').value = fullState.inputMins || 30;
+            totalSeconds = fullState.seconds !== undefined ? fullState.seconds : 0;
+            
+            if(!fullState.avisoActive) document.getElementById('input-aviso').value = "";
+
+            setTallyUI(fullState.tally || 'off');
+            if (fullState.running && !isRunning) startTimerLocal(); else if (!fullState.running && isRunning) pauseTimerLocal();
+            updateDisplays(); flashSync();
+        });
+
+        function saveData() {
+            fullState.inputMins = document.getElementById('minutes').value; fullState.seconds = totalSeconds;
+            fullState.initial = initialSeconds; fullState.running = isRunning; fullState.tally = currentTally;
+            socket.emit('sync_data', fullState); flashSync();
+        }
+
+        function cmdLang() { fullState.lang = document.getElementById('lang-select').value; applyLangUI(fullState.lang); saveData(); socket.emit('add_log', { action: `Idioma alterado para ${fullState.lang.toUpperCase()} (Remoto)` }); }
+        function cmdViewMode(mode) { fullState.viewMode = mode; saveData(); socket.emit('add_log', { action: `Visualização alterada para ${mode.toUpperCase()} (Remoto)` }); }
+
+        function updateDisplays() {
+            const display = document.getElementById('display-evento'); 
+            display.className = 'timer-container';
+            
+            let absSecs = Math.abs(totalSeconds); 
+            const h = Math.floor(absSecs / 3600); 
+            const m = Math.floor((absSecs % 3600) / 60).toString().padStart(2, '0'); 
+            const s = (absSecs % 60).toString().padStart(2, '0');
+            
+            display.innerText = (totalSeconds < 0 ? "-" : "") + (h > 0 ? `${h.toString().padStart(2, '0')}:${m}:${s}` : `${m}:${s}`);
+            
+            if (totalSeconds <= 300 && totalSeconds > 0) display.classList.add('warning-red'); 
+            else if (totalSeconds <= 0 && currentTally !== 'off') display.classList.add('overtime');
+        }
+
+        function startTimerLocal() { if (isRunning) return; isRunning = true; timerInterval = setInterval(() => { totalSeconds--; updateDisplays(); if (totalSeconds % 5 === 0) saveData(); }, 1000); }
+        function pauseTimerLocal() { isRunning = false; clearInterval(timerInterval); }
+        
+        function cmdPlay() { startTimerLocal(); setTallyUI('on'); fullState.viewMode = 'show'; updateDisplays(); saveData(); socket.emit('add_log', { action: 'Timer Iniciado (Remoto)' }); } 
+        function cmdPause() { pauseTimerLocal(); setTallyUI('stb'); updateDisplays(); saveData(); socket.emit('add_log', { action: 'Timer Pausado (Remoto)' }); } 
+        function cmdReset() { pauseTimerLocal(); totalSeconds = 0; initialSeconds = 0; setTallyUI('off'); updateDisplays(); saveData(); socket.emit('add_log', { action: 'Timer Zerado (Remoto)' }); }
+        
+        function cmdApplyTime() { pauseTimerLocal(); totalSeconds = (parseInt(document.getElementById('minutes').value) || 0) * 60; initialSeconds = totalSeconds; updateDisplays(); saveData(); socket.emit('add_log', { action: `Tempo cravado em ${document.getElementById('minutes').value} min (Remoto)` }); }
+        function cmdQuickTime(mins) { totalSeconds += (mins * 60); initialSeconds = totalSeconds; document.getElementById('minutes').value = Math.ceil(totalSeconds / 60); updateDisplays(); saveData(); socket.emit('add_log', { action: `Adicionado +${mins} min (Remoto)` }); }
+
+        function cmdTally(state) { setTallyUI(state); updateDisplays(); saveData(); socket.emit('add_log', { action: `Tally alterado para ${state.toUpperCase()} (Remoto)` }); }
+        
+        function setTallyUI(state) { 
+            currentTally = state; 
+            document.querySelectorAll('.tally-btn').forEach(b => b.classList.remove('active')); 
+            const btn = document.getElementById(`tally-${state}`);
+            if (btn) btn.classList.add('active'); 
+        }
+
+        function sendAviso() {
+            const txt = document.getElementById('input-aviso').value;
+            if(txt.trim() === '') return;
+            
+            fullState.avisoText = txt; 
+            fullState.avisoActive = true;
+            fullState.avisoStart = Date.now();
+            
+            socket.emit('sync_data', fullState); 
+            socket.emit('add_log', { action: `Alerta disparado: "${txt}" (Remoto)` });
+            flashSync();
+            
+            document.getElementById('input-aviso').value = ""; 
+            
+            // Failsafe absoluto de 10 segundos
+            setTimeout(() => {
+                if(fullState.avisoActive && fullState.avisoText === txt) {
+                    fullState.avisoActive = false;
+                    socket.emit('sync_data', fullState);
+                }
+            }, 10000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BACKSTAGE CONTROL - FOH</title>
+    <style>
+        :root { 
+            --bg-color: #050505; --panel-bg: #111111; --text-color: #ffffff; 
+            --accent-blue: #007bff; --tally-red: #dc3545; --tally-green: #28a745; 
+            --tally-yellow: #ffc107; --border-color: #222; 
+        }
+        body.true-black { --bg-color: #000000; --panel-bg: #000000; --border-color: #1a1a1a; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-color); padding: 20px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: background-color 0.3s; }
+        
+        header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 2px solid var(--border-color); margin-bottom: 15px; }
+        .header-left { display: flex; align-items: center; gap: 15px; font-size: 1.5rem; font-weight: 900; text-transform: uppercase; }
+        .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+        
+        .sys-btn { background: #222; border: 1px solid #444; color: white; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; font-weight: bold; text-transform: uppercase; transition: 0.2s; display: flex; align-items: center; gap: 5px; }
+        .sys-btn:hover { background: #444; }
+        .sys-btn.blue { background: var(--accent-blue); border-color: #0056b3; }
+        .sys-btn.mode-switch { background: #444; color: var(--tally-yellow); border-color: var(--tally-yellow); }
+        
+        #clock { font-size: 1.2rem; font-weight: bold; color: #aaa; letter-spacing: 1px; margin-left: 10px; }
+
+        .editable-header { outline: none; border: 1px dashed transparent; padding: 4px 8px; border-radius: 5px; transition: 0.2s; min-width: 250px; }
+        .editable-header:focus { border-color: #555; background: rgba(255,255,255,0.05); }
+        .show-logo-box { cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .show-logo-placeholder { border: 1px dashed #555; padding: 6px 12px; font-size: 0.7rem; color: #888; border-radius: 4px; }
+
+        #mode-show { display: flex; flex-direction: row; flex: 1; min-height: 0; width: 100%; gap: 0; }
+        #col-escaleta { flex: 0 0 35%; min-width: 200px; }
+        #col-timer { flex: 0 0 30%; min-width: 200px; }
+        #col-pgm { flex: 1 1 0%; min-width: 250px; }
+
+        .divisor { width: 8px; background-color: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: col-resize; display: flex; align-items: center; justify-content: center; z-index: 10; margin: 0 5px; }
+        .divisor:hover, .divisor.dragging { background-color: var(--accent-blue); border-color: var(--accent-blue); }
+
+        .panel { border: 2px solid var(--border-color); border-radius: 10px; padding: 15px; display: flex; flex-direction: column; background-color: var(--panel-bg); height: 100%; overflow: hidden; }
+        .panel h2 { font-size: 1.1rem; margin-bottom: 10px; color: #888; text-transform: uppercase; font-weight: 900; }
+
+        .editable-area { background: #000; border: 1px solid #333; padding: 15px; border-radius: 6px; font-size: 1.1rem; line-height: 1.6; outline: none; margin-bottom: 15px; flex: 1 1 0; min-height: 0; overflow-y: auto; color: #eee; font-weight: bold; }
+        .editable-area::-webkit-scrollbar { width: 6px; } .editable-area::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        [contenteditable="true"]:empty:before { content: attr(data-placeholder); color: rgba(255, 255, 255, 0.25); pointer-events: none; }
+
+        #mode-soundcheck { display: none; flex-direction: column; align-items: center; justify-content: center; flex: 1; gap: 20px; }
+        .logo-box { display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; position: relative; }
+        .logo-box:hover { opacity: 0.8; }
+        .logo-box img { display: none; object-fit: contain; border-radius: 8px; max-height: 280px; }
+        .logo-placeholder { border: 2px dashed #444; padding: 40px; color: #666; font-size: 2rem; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; border-radius: 8px; text-align: center; }
+        
+        .editable-title { font-size: 3rem; font-weight: 900; color: white; text-align: center; text-transform: uppercase; letter-spacing: 3px; outline: none; border: 1px dashed transparent; padding: 5px 15px; border-radius: 5px; transition: 0.2s; min-width: 300px; }
+        .editable-subtitle { font-size: 1.8rem; font-weight: bold; color: white; text-align: center; text-transform: uppercase; letter-spacing: 2px; outline: none; border: 1px dashed transparent; padding: 5px 15px; border-radius: 5px; transition: 0.2s; min-width: 300px; }
+        .editable-title:focus, .editable-subtitle:focus { border-color: #555; background: rgba(255,255,255,0.05); }
+
+        .timer-display { text-align: center; margin: auto 0; width: 100%; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+        .timer-container { font-size: 6.5rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -2px; transition: font-size 0.2s; white-space: nowrap; max-width: 100%; }
+        .timer-container hr { border: none; height: 6px; background-color: #ffffff; margin-top: 15px; border-radius: 3px; transition: 0.3s; }
+        .warning-red { color: var(--tally-red) !important; } .warning-red hr { background-color: var(--tally-red) !important; }
+        .overtime { color: var(--tally-red) !important; animation: blink 1s infinite; }
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        #tally-indicator { font-size: 2.2rem; font-weight: 900; text-align: center; padding: 15px; border-radius: 10px; text-transform: uppercase; letter-spacing: 4px; margin-top: auto; }
+        .tally-off { background: #0a0a0a; color: #333; border: 3px solid #222; }
+        .tally-stb { background: rgba(255, 193, 7, 0.1); color: var(--tally-yellow); border: 3px solid var(--tally-yellow); box-shadow: 0 0 30px rgba(255, 193, 7, 0.3); }
+        .tally-on { background: rgba(220, 53, 69, 0.15); color: var(--tally-red); border: 3px solid var(--tally-red); box-shadow: 0 0 40px rgba(220, 53, 69, 0.6); }
+
+        .pgm-controls { display: flex; gap: 8px; margin-bottom: 10px; }
+        #pgm-video { flex-grow: 1; width: 100%; min-height: 200px; background: #000; border: 2px dashed #333; border-radius: 6px; object-fit: contain; }
+
+        #sync-dot { width: 12px; height: 12px; background: #333; border-radius: 50%; display: inline-block; margin-left: 10px; }
+        .sync-active { background: var(--tally-green) !important; box-shadow: 0 0 10px var(--tally-green); }
+
+        #aviso-display { display: none; position: fixed; top: 10%; left: 50%; transform: translateX(-50%); width: 85%; z-index: 9999; color: white; text-align: center; padding: 40px; border-radius: 12px; text-transform: uppercase; border: 6px solid white; box-shadow: 0 0 50px rgba(0,0,0,0.8); background: var(--tally-red); }
+        #aviso-text { font-size: 3.5rem; font-weight: 900; line-height: 1.1; margin: 0; }
+
+        .escondido { display: none !important; }
+
+        .fab-container { position: fixed; bottom: 20px; right: 20px; display: flex; gap: 10px; z-index: 1000; }
+        .fab-btn { background: #222; color: white; border: 2px solid #444; width: 50px; height: 50px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: 0.2s; }
+        .fab-btn:hover { background: var(--accent-blue); border-color: var(--accent-blue); }
+
+        .floating-window { display: none; position: fixed; bottom: 80px; right: 20px; background: #111; border: 2px solid #444; width: 350px; border-radius: 10px; z-index: 1000; box-shadow: 0 10px 30px rgba(0,0,0,0.8); flex-direction: column; transition: opacity 0.3s; }
+        .fw-header { background: #222; padding: 10px 15px; font-weight: bold; display: flex; justify-content: space-between; border-radius: 8px 8px 0 0; }
+        .fw-body { padding: 15px; max-height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        
+        #chat-messages { flex: 1; display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; }
+        .chat-msg { background: #222; padding: 8px; border-radius: 6px; }
+        .chat-msg span { color: #888; font-size: 0.75rem; display: block; margin-bottom: 2px; }
+        
+        .fw-controls input, .fw-controls select { width: 100%; padding: 10px; background: #000; color: white; border: 1px solid #444; margin-bottom: 10px; border-radius: 4px; }
+        .fw-controls button { width: 100%; padding: 10px; font-weight: bold; border: none; cursor: pointer; border-radius: 4px; margin-bottom: 5px; }
+        .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <input type="file" id="upload-show-logo" accept="image/*" style="display: none;">
+    <input type="file" id="upload-artist" accept="image/*" style="display: none;">
+    <input type="file" id="upload-showfile" accept=".bks,.json" style="display: none;" onchange="importProject(event)">
+
+    <header>
+        <div class="header-left">
+            <div class="show-logo-box" onclick="document.getElementById('upload-show-logo').click()">
+                <div class="show-logo-placeholder">[ + Logo Técnica ]</div>
+                <img id="img-show-logo" src="" style="display: none; max-height: 40px; border-radius: 4px; object-fit: contain;">
+            </div>
+            <span id="header-title" class="sync-trigger editable-header" contenteditable="true" data-placeholder="NOME DO EVENTO"></span> 
+            <span id="sync-dot"></span>
+        </div>
+        <div class="header-right">
+            <button class="sys-btn" onclick="toggleCol('col-escaleta')" title="Mostrar/Esconder Roteiro">👁️ Roteiro</button>
+            <button class="sys-btn" onclick="toggleCol('col-timer')" title="Mostrar/Esconder Timer">👁️ Timer</button>
+            <button class="sys-btn" onclick="toggleCol('col-pgm')" title="Mostrar/Esconder PGM">👁️ PGM</button>
+            <span style="color: #444; margin: 0 5px;">|</span>
+            <button class="sys-btn mode-switch" id="btn-view-mode" onclick="toggleViewMode()">🔄 Modo: SHOW</button>
+            <button class="sys-btn" onclick="toggleTrueBlack()">🌙 Black</button>
+            <button class="sys-btn" onclick="document.getElementById('upload-showfile').click()">📂 Carregar</button>
+            <button class="sys-btn blue" onclick="exportProject()">💾 Salvar</button>
+            <div id="clock">00:00:00</div>
+        </div>
+    </header>
+
+    <div id="aviso-display"><div id="aviso-text">MENSAGEM</div></div>
+
+    <div id="mode-show">
+        <div id="col-escaleta">
+            <div class="panel">
+                <h2>Escaleta Técnica</h2>
+                <div id="roteiro" class="editable-area sync-trigger" contenteditable="true" data-placeholder="Digite o roteiro aqui..."></div>
+                <h2>Notas Importantes</h2>
+                <div id="notas" class="editable-area sync-trigger" contenteditable="true" data-placeholder="Adicione notas aqui..."></div>
+            </div>
+        </div>
+        <div class="divisor" id="resizer-1"></div>
+        <div id="col-timer">
+            <div class="panel">
+                <h2>Cronômetro Oficial</h2>
+                <div class="timer-display">
+                    <div id="display-evento" class="timer-container">00:00<hr></div>
+                </div>
+                <div style="display: flex; gap: 8px; justify-content: center; margin-bottom: 15px; margin-top: 15px;">
+                    <button class="sys-btn" onclick="ajustarTamanhoTimer(1)" title="Aumentar Fonte">A+</button>
+                    <button class="sys-btn" onclick="ajustarTamanhoTimer(-1)" title="Diminuir Fonte">A-</button>
+                </div>
+                <div id="tally-indicator" class="tally-off">OFF</div>
+            </div>
+        </div>
+        <div class="divisor" id="resizer-2"></div>
+        <div id="col-pgm">
+            <div class="panel">
+                <h2>Retorno de PGM</h2>
+                <div class="pgm-controls">
+                    <select id="video-source" style="flex: 1; padding: 6px; background: #000; color: white; border: 1px solid #333; outline: none; border-radius: 4px;"></select>
+                    <button onclick="startVideo()" class="sys-btn">📷 PGM</button>
+                    <button onclick="startScreenShare()" class="sys-btn blue">🖥️ Tela</button>
+                </div>
+                <video id="pgm-video" autoplay playsinline muted></video>
+            </div>
+        </div>
+    </div>
+
+    <div id="mode-soundcheck">
+        <div id="event-name-display" class="sync-trigger editable-title" contenteditable="true" data-placeholder="TÍTULO DO EVENTO"></div>
+        <div class="logo-box" id="artist-logo-box" onclick="document.getElementById('upload-artist').click()">
+            <div class="logo-placeholder">[ + Logo do Artista ]</div>
+            <img id="img-artist" src="">
+        </div>
+        <div id="artist-name-display" class="sync-trigger editable-subtitle" contenteditable="true" data-placeholder="NOME DA BANDA / PALESTRANTE"></div>
+        <div class="timer-display" style="margin-top: 20px;">
+            <div id="display-evento-stb" class="timer-container">00:00<hr></div>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: center; margin-top: 10px;">
+            <button class="sys-btn" onclick="ajustarTamanhoTimer(1)">A+</button>
+            <button class="sys-btn" onclick="ajustarTamanhoTimer(-1)">A-</button>
+        </div>
+    </div>
+
+    <div class="fab-container">
+        <button class="fab-btn" onclick="openChat()" title="Intercom (Chat)">💬</button>
+        <button class="fab-btn" onclick="toggleWindow('win-log')" title="Log do Evento">📜</button>
+        <button class="fab-btn" onclick="toggleWindow('win-control')" style="background: var(--accent-blue);" title="Painel de Controle">⚙️</button>
+    </div>
+
+    <!-- CHAT INTERCOM -->
+    <div id="win-chat" class="floating-window">
+        <div class="fw-header">INTERCOM <span style="cursor:pointer;" onclick="closeChat()">X</span></div>
+        <div class="fw-body" id="chat-messages" style="height: 300px;"></div>
+        <div style="padding: 10px; background: #000; border-top: 1px solid #333; display: flex;">
+            <input type="text" id="chat-input" placeholder="Mensagem..." style="flex:1; padding:8px; background:#111; color:white; border:1px solid #333; border-radius:4px;" 
+                   onkeypress="if(event.key==='Enter') sendChat()" onfocus="clearTimeout(chatTimer)" onblur="resetChatTimer()">
+            <button onclick="sendChat()" class="sys-btn blue" style="margin-left:5px;">Enviar</button>
+        </div>
+    </div>
+
+    <!-- LOG JANELA -->
+    <div id="win-log" class="floating-window">
+        <div class="fw-header">HISTÓRICO DO EVENTO <span style="cursor:pointer;" onclick="toggleWindow('win-log')">X</span></div>
+        <div class="fw-body" id="log-list" style="height: 300px; font-size: 0.85rem; color: #aaa;"></div>
+    </div>
+
+    <!-- CONTROLE MANUAL -->
+    <div id="win-control" class="floating-window">
+        <div class="fw-header">PAINEL FOH <span style="cursor:pointer;" onclick="toggleWindow('win-control')">X</span></div>
+        <div class="fw-body fw-controls">
+            <div style="display: flex; gap: 5px; margin-bottom: 15px;">
+                <button style="background: var(--tally-green); color: white;" onclick="cmdPlay()">▶ PLAY</button>
+                <button style="background: var(--tally-yellow); color: black;" onclick="cmdPause()">⏸ PAUSE</button>
+                <button style="background: #444; color: white;" onclick="cmdReset()">⏹ ZERAR</button>
+            </div>
+            <h4 style="color:#888; margin-bottom:5px;">Tempo Rápido</h4>
+            <div class="quick-grid">
+                <button style="background: #222; color: white;" onclick="cmdAddTime(5)">+ 5 Min</button>
+                <button style="background: #222; color: white;" onclick="cmdAddTime(10)">+ 10 Min</button>
+                <button style="background: #222; color: white;" onclick="cmdSetTime(15)">Set 15:00</button>
+                <button style="background: #222; color: white;" onclick="cmdSetTime(60)">Set 60:00</button>
+            </div>
+            <input type="number" id="manual-minutes" placeholder="Definir minutos customizados..." onchange="cmdApplyManualTime()">
+            <h4 style="color:#888; margin-top:10px; margin-bottom:5px;">Disparar Alerta (10s)</h4>
+            <input type="text" id="aviso-input" placeholder="Ex: Faltam 5 Minutos" onkeypress="if(event.key==='Enter') cmdDispararAviso()">
+            <div style="display: flex; gap: 5px;">
+                <button style="flex: 2; background: var(--accent-blue); color: white;" onclick="cmdDispararAviso()">📢 ENVIAR</button>
+                <button class="btn-fechar-aviso" style="flex: 1; background: var(--tally-red); color: white;" onclick="cmdFecharAviso()">FECHAR</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let timerInterval; let totalSeconds = 0; let isRunning = false; let currentTally = 'off';
+        let fullState = { viewMode: 'show' }; 
+        let myName = "Operador FOH";
+        let chatTimer;
+
+        setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString('pt-BR', { hour12: false }); }, 1000);
+        function flashSync() { const dot = document.getElementById('sync-dot'); dot.classList.add('sync-active'); setTimeout(() => dot.classList.remove('sync-active'), 200); }
+        
+        function toggleWindow(id) {
+            ['win-log', 'win-control'].forEach(w => { if(w !== id) document.getElementById(w).style.display = 'none'; });
+            const win = document.getElementById(id);
+            win.style.display = win.style.display === 'flex' ? 'none' : 'flex';
+            closeChat();
+        }
+
+        // --- SISTEMA INTERCOM AUTO-HIDE ---
+        function openChat() {
+            ['win-log', 'win-control'].forEach(w => document.getElementById(w).style.display = 'none');
+            const win = document.getElementById('win-chat');
+            win.style.display = 'flex';
+            const container = document.getElementById('chat-messages');
+            container.scrollTop = container.scrollHeight;
+            resetChatTimer();
+        }
+        function closeChat() { document.getElementById('win-chat').style.display = 'none'; }
+        function resetChatTimer() {
+            clearTimeout(chatTimer);
+            chatTimer = setTimeout(() => {
+                if (document.activeElement !== document.getElementById('chat-input')) { closeChat(); }
+            }, 10000);
+        }
+        socket.on('chat_history', (history) => { document.getElementById('chat-messages').innerHTML = ''; history.forEach(appendChat); });
+        socket.on('new_chat_message', (msg) => { appendChat(msg); openChat(); flashSync(); });
+        function sendChat() { 
+            const input = document.getElementById('chat-input'); 
+            if(!input.value.trim()) return; 
+            socket.emit('send_chat', { sender: myName, text: input.value }); 
+            input.value = ''; 
+            resetChatTimer();
+        }
+        function appendChat(msg) { 
+            const div = document.createElement('div'); div.className = 'chat-msg'; 
+            div.innerHTML = `<span>${msg.time} - ${msg.sender}</span>${msg.text}`; 
+            const container = document.getElementById('chat-messages'); 
+            container.appendChild(div); container.scrollTop = container.scrollHeight; 
+        }
+
+        function toggleTrueBlack() { document.body.classList.toggle('true-black'); socket.emit('add_log', { action: 'Alterou o tema da tela' }); }
+
+        function toggleViewMode() {
+            fullState.viewMode = fullState.viewMode === 'show' ? 'soundcheck' : 'show';
+            saveData();
+            socket.emit('add_log', { action: `Alterou visualização para Modo ${fullState.viewMode.toUpperCase()}` });
+        }
+
+        function toggleCol(id) {
+            const col = document.getElementById(id); if (!col) return; col.classList.toggle('escondido');
+            const colEsc = document.getElementById('col-escaleta'); const colTim = document.getElementById('col-timer'); const colPgm = document.getElementById('col-pgm');
+            const showEsc = !colEsc.classList.contains('escondido'); const showTim = !colTim.classList.contains('escondido'); const showPgm = !colPgm.classList.contains('escondido');
+            const res1 = document.getElementById('resizer-1'); const res2 = document.getElementById('resizer-2');
+            if (res1) res1.style.display = (showEsc && (showTim || showPgm)) ? 'flex' : 'none';
+            if (res2) res2.style.display = (showTim && showPgm) ? 'flex' : 'none';
+            colEsc.style.flex = ''; colEsc.style.width = ''; colTim.style.flex = ''; colTim.style.width = ''; colPgm.style.flex = ''; colPgm.style.width = '';
+            if (showPgm) colPgm.style.flex = '1 1 0%'; else if (showTim) colTim.style.flex = '1 1 0%'; else if (showEsc) colEsc.style.flex = '1 1 0%';
+        }
+
+        function handleImageUpload(inputId, stateKey, imgId) {
+            document.getElementById(inputId).addEventListener('change', function(e) {
+                const file = e.target.files[0]; if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function(event) { 
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas'); let width = img.width; let height = img.height; const MAX_SIZE = 800; 
+                        if (width > height && width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; } else if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; }
+                        canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, width, height);
+                        fullState[stateKey] = canvas.toDataURL('image/jpeg', 0.8); saveData();
+                    }
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        handleImageUpload('upload-show-logo', 'showLogo', 'img-show-logo'); 
+        handleImageUpload('upload-artist', 'artistLogo', 'img-artist');
+
+        function exportProject() {
+            fullState.roteiro = document.getElementById('roteiro').innerHTML; fullState.notas = document.getElementById('notas').innerHTML;
+            fullState.headerTitle = document.getElementById('header-title').innerText; fullState.eventName = document.getElementById('event-name-display').innerText;
+            fullState.artistName = document.getElementById('artist-name-display').innerText;
+            const dataStr = JSON.stringify(fullState, null, 2); const blob = new Blob([dataStr], { type: "application/json" }); const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = `Showfile_${new Date().toISOString().slice(0,10)}.bks`; a.click(); URL.revokeObjectURL(url);
+            socket.emit('add_log', { action: 'Projeto Exportado (Showfile)' });
+        }
+
+        function importProject(event) {
+            const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+            reader.onload = function(e) {
+                try { const importedData = JSON.parse(e.target.result); Object.assign(fullState, importedData); saveData(); socket.emit('add_log', { action: `Projeto Carregado: ${file.name}` }); alert("Projeto carregado com sucesso!"); } catch (err) { alert("Arquivo corrompido ou inválido."); }
+            }; reader.readAsText(file);
+        }
+
+        document.querySelectorAll('.sync-trigger').forEach(el => { el.addEventListener('input', function() { if (this.innerHTML === '<br>') this.innerHTML = ''; saveData(); }); });
+
+        function saveData() {
+            fullState.roteiro = document.getElementById('roteiro').innerHTML; fullState.notas = document.getElementById('notas').innerHTML;
+            fullState.headerTitle = document.getElementById('header-title').innerText; fullState.eventName = document.getElementById('event-name-display').innerText;
+            fullState.artistName = document.getElementById('artist-name-display').innerText;
+            fullState.seconds = totalSeconds; fullState.running = isRunning; fullState.tally = currentTally;
+            socket.emit('sync_data', fullState); flashSync();
+        }
+
+        socket.on('update_state', (data) => {
+            if (!data) return;
+            Object.assign(fullState, data);
+
+            const btnMode = document.getElementById('btn-view-mode');
+            if (fullState.viewMode === 'soundcheck') {
+                document.getElementById('mode-show').style.display = 'none'; document.getElementById('mode-soundcheck').style.display = 'flex';
+                btnMode.innerText = "🔄 MODO: PASSAGEM"; btnMode.style.color = "var(--tally-yellow)";
+            } else {
+                document.getElementById('mode-show').style.display = 'flex'; document.getElementById('mode-soundcheck').style.display = 'none';
+                btnMode.innerText = "🔄 MODO: SHOW"; btnMode.style.color = "var(--tally-green)";
+            }
+
+            if(document.activeElement.id !== 'roteiro') document.getElementById('roteiro').innerHTML = fullState.roteiro || "";
+            if(document.activeElement.id !== 'notas') document.getElementById('notas').innerHTML = fullState.notas || "";
+            if(document.activeElement.id !== 'header-title') document.getElementById('header-title').innerText = fullState.headerTitle || "";
+            if(document.activeElement.id !== 'event-name-display') document.getElementById('event-name-display').innerText = fullState.eventName || "";
+            if(document.activeElement.id !== 'artist-name-display') document.getElementById('artist-name-display').innerText = fullState.artistName || "";
+
+            const setLogo = (imgId, src) => { const img = document.getElementById(imgId); const placeholder = img.previousElementSibling; if(src) { img.src = src; img.style.display = 'block'; placeholder.style.display = 'none'; } else { img.style.display = 'none'; placeholder.style.display = 'block'; } };
+            setLogo('img-show-logo', fullState.showLogo); setLogo('img-artist', fullState.artistLogo);
+
+            totalSeconds = fullState.seconds !== undefined ? fullState.seconds : 0; 
+            setTallyUI(fullState.tally || 'off');
+            if (fullState.running && !isRunning) startTimerLocal(); else if (!fullState.running && isRunning) pauseTimerLocal();
+            
+            // TRAVA VISUAL DO AVISO
+            const avisoDiv = document.getElementById('aviso-display');
+            const btnAviso = document.querySelector('.btn-fechar-aviso');
+            if (fullState.avisoActive) {
+                document.getElementById('aviso-text').innerText = fullState.avisoText;
+                avisoDiv.style.display = 'block';
+                clearInterval(window.avisoInterval);
+                const updateVisualTimer = () => {
+                    if(!fullState.avisoStart) fullState.avisoStart = Date.now();
+                    const elapsed = Math.floor((Date.now() - fullState.avisoStart) / 1000);
+                    const count = Math.max(10 - elapsed, 0);
+                    if (btnAviso) btnAviso.innerText = `FECHAR (${count}s)`;
+                    if(count <= 0) { clearInterval(window.avisoInterval); if (btnAviso) btnAviso.innerText = "FECHAR"; cmdFecharAviso(); }
+                };
+                updateVisualTimer(); window.avisoInterval = setInterval(updateVisualTimer, 1000);
+            } else {
+                avisoDiv.style.display = 'none'; clearInterval(window.avisoInterval); if (btnAviso) btnAviso.innerText = "FECHAR";
+            }
+            updateDisplays(); flashSync();
+        });
+
+        socket.on('log_history', (logs) => { document.getElementById('log-list').innerHTML = ''; logs.forEach(appendLog); });
+        socket.on('new_log_entry', (log) => { appendLog(log); });
+        function appendLog(log) { const div = document.createElement('div'); div.innerHTML = `<strong style="color:white;">${log.time}</strong> - ${log.action}`; const container = document.getElementById('log-list'); container.prepend(div); }
+
+        function cmdDispararAviso() { 
+            const text = document.getElementById('aviso-input').value; if(!text) return; 
+            fullState.avisoActive = true; fullState.avisoText = text; fullState.avisoStart = Date.now(); 
+            saveData(); socket.emit('add_log', { action: `Alerta disparado: "${text}"` }); 
+            document.getElementById('aviso-input').value = ''; 
+            
+            // Failsafe 10s FOH
+            setTimeout(() => { if (fullState.avisoActive && fullState.avisoText === text) cmdFecharAviso(); }, 10000);
+        }
+        function cmdFecharAviso() { if (!fullState.avisoActive) return; fullState.avisoActive = false; saveData(); }
+
+        function ajustarTamanhoTimer(direcao) {
+            const timers = [document.getElementById('display-evento'), document.getElementById('display-evento-stb')];
+            timers.forEach(timerElement => {
+                if (timerElement) {
+                    const painel = timerElement.closest('.panel') || timerElement.parentElement;
+                    const limiteLargura = painel.clientWidth - 40; 
+                    const estiloAtual = window.getComputedStyle(timerElement).getPropertyValue('font-size');
+                    let tamanhoAtualPx = parseFloat(estiloAtual);
+                    if (direcao < 0 && tamanhoAtualPx < 30) return; 
+                    let novoTamanho = tamanhoAtualPx + (direcao * 10);
+                    timerElement.style.fontSize = novoTamanho + 'px';
+                    if (direcao > 0 && timerElement.scrollWidth > limiteLargura) { timerElement.style.fontSize = tamanhoAtualPx + 'px'; }
+                }
+            });
+        }
+
+        function updateDisplays() {
+            let absSecs = Math.abs(totalSeconds); 
+            const h = Math.floor(absSecs / 3600); const m = Math.floor((absSecs % 3600) / 60).toString().padStart(2, '0'); const s = (absSecs % 60).toString().padStart(2, '0');
+            const timeString = `${(totalSeconds < 0 ? "-" : "") + (h > 0 ? `${h.toString().padStart(2, '0')}:${m}:${s}` : `${m}:${s}`)}`;
+            
+            const displayShow = document.getElementById('display-evento'); 
+            displayShow.innerHTML = `${timeString}<hr>`; displayShow.className = 'timer-container'; 
+            if (totalSeconds <= 300 && totalSeconds > 0) displayShow.classList.add('warning-red'); else if (totalSeconds <= 0 && currentTally !== 'off') displayShow.classList.add('overtime'); 
+
+            const displayStb = document.getElementById('display-evento-stb'); 
+            if(displayStb) { displayStb.innerHTML = `${timeString}<hr>`; displayStb.className = 'timer-container'; if (totalSeconds <= 300 && totalSeconds > 0) displayStb.classList.add('warning-red'); else if (totalSeconds <= 0 && currentTally !== 'off') displayStb.classList.add('overtime'); }
+        }
+
+        function startTimerLocal() { if (isRunning) return; isRunning = true; timerInterval = setInterval(() => { totalSeconds--; updateDisplays(); if (totalSeconds % 5 === 0) saveData(); }, 1000); }
+        function pauseTimerLocal() { isRunning = false; clearInterval(timerInterval); }
+        function cmdPlay() { startTimerLocal(); setTallyUI('on'); updateDisplays(); saveData(); socket.emit('add_log', { action: 'Timer Iniciado' }); } 
+        function cmdPause() { pauseTimerLocal(); setTallyUI('stb'); updateDisplays(); saveData(); socket.emit('add_log', { action: 'Timer Pausado' }); } 
+        function cmdReset() { pauseTimerLocal(); totalSeconds = 0; setTallyUI('off'); updateDisplays(); saveData(); socket.emit('add_log', { action: 'Timer Zerado' }); } 
+        function cmdAddTime(mins) { pauseTimerLocal(); totalSeconds += mins * 60; updateDisplays(); saveData(); socket.emit('add_log', { action: `Adicionado +${mins} min` }); }
+        function cmdSetTime(mins) { pauseTimerLocal(); totalSeconds = mins * 60; updateDisplays(); saveData(); socket.emit('add_log', { action: `Tempo cravado em ${mins} min` }); }
+        function cmdApplyManualTime() { const v = parseInt(document.getElementById('manual-minutes').value); if(v) cmdSetTime(v); }
+        function setTallyUI(state) { currentTally = state; const indicator = document.getElementById('tally-indicator'); indicator.className = `tally-${state}`; if(state === 'off') indicator.innerText = "OFF"; if(state === 'stb') indicator.innerText = "STANDBY"; if(state === 'on') indicator.innerText = "ON AIR"; }
+
+        let activeResizer = null;
+        function makeResizable(resizerId, colTarget) { const resizer = document.getElementById(resizerId); const col = document.getElementById(colTarget); resizer.addEventListener('mousedown', (e) => { col.style.flex = 'none'; activeResizer = { resizer, col, startX: e.clientX, startWidth: col.offsetWidth }; document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none'; resizer.classList.add('dragging'); }); }
+        makeResizable('resizer-1', 'col-escaleta'); makeResizable('resizer-2', 'col-timer');
+        document.addEventListener('mousemove', (e) => { if (!activeResizer) return; const containerWidth = document.getElementById('mode-show').offsetWidth; let newWidthPercent = ((activeResizer.startWidth + (e.clientX - activeResizer.startX)) / containerWidth) * 100; if (newWidthPercent < 15) newWidthPercent = 15; if (newWidthPercent > 80) newWidthPercent = 80; activeResizer.col.style.flex = `0 0 ${newWidthPercent}%`; });
+        document.addEventListener('mouseup', () => { if (activeResizer) { activeResizer.resizer.classList.remove('dragging'); activeResizer = null; document.body.style.cursor = ''; document.body.style.userSelect = ''; } });
+
+        const videoElement = document.getElementById('pgm-video'); const videoSelect = document.getElementById('video-source'); 
+        async function getCameras() { try { const devices = await navigator.mediaDevices.enumerateDevices(); const videoDevices = devices.filter(d => d.kind === 'videoinput'); videoSelect.innerHTML = ''; videoDevices.forEach(c => { const option = document.createElement('option'); option.value = c.deviceId; option.text = c.label || `Câmera ${videoSelect.length + 1}`; videoSelect.appendChild(option); }); startVideo(); } catch (error) { console.error(error); } }
+        async function startVideo() { if (window.stream) window.stream.getTracks().forEach(t => t.stop()); try { const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: videoSelect.value ? { exact: videoSelect.value } : undefined } }); window.stream = stream; videoElement.srcObject = stream; } catch (error) { console.error(error); } }
+        async function startScreenShare() { if (window.stream) window.stream.getTracks().forEach(t => t.stop()); try { const stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); window.stream = stream; videoElement.srcObject = stream; stream.getVideoTracks()[0].onended = () => { startVideo(); }; } catch (error) { console.error(error); } }
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { navigator.mediaDevices.getUserMedia({ video: true }).then(() => getCameras()).catch(e => console.log('Sem permissão de câmera')); } 
+    </script>
+</body>
+</html>
